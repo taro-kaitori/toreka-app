@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import os
 
@@ -15,20 +16,61 @@ def load_data():
 
 df = load_data()
 
-# 🔍 利用案内を表示（スマホバーコード入力の方法）
+# 🔧 商品コードの読み取り方法（スマホ用）
 with st.expander("🔧 商品コードの読み取り方法（スマホ用）", expanded=True):
     st.markdown("""
-- 検索欄をタップしてください  
-- バーコード読み取りに対応したキーボードを使うと、カメラが起動します  
-- バーコードを読み取ると自動で商品コードが入力されます  
+- 「📸 カメラで読み取る」ボタンを押してください  
+- スマホのカメラでバーコードを映すと、自動で商品コードが反映されます  
 
-💡 **ヒント**  
-- **Android**：Googleレンズやバーコードキーボードなど  
-- **iPhone**：カメラでバーコードをスキャン → コピーして貼り付け
+📌 **ヒント**  
+- バーコードが正面から写るようにしてください  
+- iPhone / Android どちらも対応  
     """)
 
+# 📸 カメラでバーコードを読み取る（QuaggaJS）
+with st.expander("📸 カメラでバーコードを読み取る"):
+    components.html(
+        """
+        <video id="preview" style="width:100%; height: auto;"></video>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+        <script>
+          Quagga.init({
+            inputStream : {
+              name : "Live",
+              type : "LiveStream",
+              target: document.querySelector('#preview'),
+              constraints: {
+                facingMode: "environment"
+              },
+            },
+            decoder : {
+              readers : ["ean_reader", "code_128_reader"]
+            }
+          }, function(err) {
+              if (err) {
+                  console.log(err);
+                  return;
+              }
+              Quagga.start();
+          });
+
+          Quagga.onDetected(function(result) {
+              const code = result.codeResult.code;
+              const input = window.parent.document.querySelector('input[data-testid="stTextInput"]');
+              if (input) {
+                  input.value = code;
+                  const event = new Event('input', { bubbles: true });
+                  input.dispatchEvent(event);
+              }
+              Quagga.stop();
+          });
+        </script>
+        """,
+        height=400,
+    )
+
 # 商品コード入力
-search_code = st.text_input("商品コードで検索（バーコードOK）", "")
+search_code = st.text_input("🔍 商品コードで検索（バーコードOK）", "")
 
 # 結果表示（完全一致）
 result = df[df["商品コード"].astype(str).str.strip() == search_code.strip()]
